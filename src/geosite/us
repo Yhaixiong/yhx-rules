@@ -1,0 +1,20 @@
+# ============================================================
+# US — 必须走美国 IP 的域名
+# 来源: MetaCubeX/meta-rules-dat (已展开的 .list 格式)
+# ============================================================
+
+# AI Services
+include:openai
+include:anthropic
+include:google-gemini
+include:google-deepmind
+include:github-copilot
+include:cursor
+include:perplexity
+include:xai
+
+# Streaming (US content libraries)
+include:netflix
+include:disney
+include:hbo
+include:spotify

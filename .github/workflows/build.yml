@@ -1,0 +1,70 @@
+name: Build RuleSets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+  schedule:
+    # 每周一 UTC 04:00 自动更新（拉取最新上游数据）
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: ${{ runner.os }}-go-
+
+      - name: Download dependencies
+        run: go mod tidy && go mod download
+
+      - name: Build compiler
+        run: go build -o compiler ./cmd/compiler/
+
+      - name: Run compiler
+        run: ./compiler
+
+      - name: List output
+        run: |
+          echo "=== Output files ==="
+          find out -type f -name "*.mrs" -exec ls -lh {} \;
+
+      - name: Deploy to meta-rule branch
+        run: |
+          # Create or switch to the meta-rule branch
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Checkout existing meta-rule branch (orphan if not exists)
+          if git ls-remote --exit-code origin meta-rule >/dev/null 2>&1; then
+            git checkout meta-rule
+          else
+            git checkout --orphan meta-rule
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          # Copy output files
+          cp -r out/* .
+          rm -rf out
+
+          # Commit and push
+          git add -A
+          git diff --cached --quiet || git commit -m "chore: rebuild rulesets $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push origin meta-rule --force
